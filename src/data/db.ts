@@ -2,8 +2,8 @@ import {
     collection, doc, getDocs, getDoc, setDoc, updateDoc, deleteDoc, query, where, writeBatch,
 } from 'firebase/firestore';
 import { isFirebaseConfigured, db as firestoreDb } from '../firebase';
-import type { User, Task, Expense, ActivityLog } from './types';
-import { seedUsers, seedTasks, seedExpenses, seedActivities } from './seedData';
+import type { User, Task, Expense, ActivityLog, ChatMessage, Conversation, CallSession } from './types';
+import { seedUsers, seedTasks, seedExpenses, seedActivities, seedConversations, seedMessages } from './seedData';
 
 // ==================== HELPERS ====================
 function generateId(): string {
@@ -16,6 +16,9 @@ const LS_KEYS = {
     tasks: 'dashboard_tasks',
     expenses: 'dashboard_expenses',
     activities: 'dashboard_activities',
+    conversations: 'dashboard_conversations',
+    messages: 'dashboard_messages',
+    calls: 'dashboard_calls',
 };
 
 function lsGet<T>(key: string): T[] {
@@ -35,12 +38,11 @@ function lsSet<T>(key: string, data: T[]): void {
 let forceLocalStorage = false;
 let fallbackLogged = false;
 let lastFirestoreFailure = 0;
-const FALLBACK_RETRY_MS = 30000; // Retry Firestore after 30 seconds if it failed
+const FALLBACK_RETRY_MS = 30000;
 
 const useFirestore = () => {
     if (!isFirebaseConfigured || firestoreDb === null) return false;
     if (forceLocalStorage) {
-        // If it's been a while since the last failure, try again
         if (Date.now() - lastFirestoreFailure > FALLBACK_RETRY_MS) {
             console.log('🔄 [Database] Attempting to reconnect to Firestore...');
             forceLocalStorage = false;
@@ -51,10 +53,6 @@ const useFirestore = () => {
     return true;
 };
 
-/**
- * Helper to run Firestore operations with an automatic fallback to localStorage 
- * if a connection error or critical failure occurs.
- */
 async function withFallback<T>(firestoreOp: () => Promise<T>, localStorageOp: () => T | Promise<T>, operationName: string): Promise<T> {
     if (!useFirestore()) {
         console.log(`ℹ️ [Database] Using localStorage for: ${operationName}`);
@@ -63,7 +61,6 @@ async function withFallback<T>(firestoreOp: () => Promise<T>, localStorageOp: ()
 
     try {
         console.log(`📡 [Database] Attempting Firestore for: ${operationName}`);
-        // Add a 5-second timeout to Firestore operations
         const timeoutPromise = new Promise<never>((_, reject) =>
             setTimeout(() => reject(new Error('Firestore timeout')), 5000)
         );
@@ -73,7 +70,6 @@ async function withFallback<T>(firestoreOp: () => Promise<T>, localStorageOp: ()
     } catch (error: any) {
         console.warn(`⚠️ [Database] Firestore failed/timed out for ${operationName}, falling back to localStorage:`, error.message || error);
 
-        // If it's a specific Firestore error or timeout, we switch to fallback mode
         if (error.code === 'unavailable' || error.message.includes('timeout') || error.message.includes('CONNECTION_CLOSED') || error.message.includes('failed-precondition')) {
             if (!fallbackLogged) {
                 console.error('📊 [Database] Critical connection failure. Switching to localStorage mode.');
@@ -93,11 +89,9 @@ export async function seedDatabase(): Promise<void> {
         const db = firestoreDb!;
         console.log('🔄 [Database] Checking for local data to sync...');
 
-        // Sync Tasks
         const localTasks = lsGet<Task>(LS_KEYS.tasks);
         const remoteTasksSnap = await getDocs(collection(db, 'tasks'));
         const remoteTaskIds = new Set(remoteTasksSnap.docs.map(d => d.id));
-
         const tasksToSync = localTasks.filter(t => !remoteTaskIds.has(t.id));
         if (tasksToSync.length > 0) {
             console.log(`📡 [Database] Syncing ${tasksToSync.length} tasks to Firestore...`);
@@ -106,13 +100,9 @@ export async function seedDatabase(): Promise<void> {
             await batch.commit();
         }
 
-        // Sync Expenses
         const localExpenses = lsGet<Expense>(LS_KEYS.expenses);
         const remoteExpensesSnap = await getDocs(collection(db, 'expenses'));
         const remoteExpenseIds = new Set(remoteExpensesSnap.docs.map(d => d.id));
-
-        const expensesToSync = localExpenses.filter(e => !remoteExpenseIds.map(d => d.id).includes(e.id)); // actually remoteExpenseIds is a set
-        // fixing logic error: remoteExpenseIds.has(e.id)
         const trueExpensesToSync = localExpenses.filter(e => !remoteExpenseIds.has(e.id));
         if (trueExpensesToSync.length > 0) {
             console.log(`📡 [Database] Syncing ${trueExpensesToSync.length} expenses to Firestore...`);
@@ -121,7 +111,6 @@ export async function seedDatabase(): Promise<void> {
             await batch.commit();
         }
 
-        // Sync Activities
         const localActivities = lsGet<ActivityLog>(LS_KEYS.activities);
         const remoteActivitiesSnap = await getDocs(collection(db, 'activities'));
         const remoteActivityIds = new Set(remoteActivitiesSnap.docs.map(d => d.id));
@@ -133,19 +122,17 @@ export async function seedDatabase(): Promise<void> {
             await batch.commit();
         }
 
-        // Sync Users (Profile Updates)
         const localUsers = lsGet<User>(LS_KEYS.users);
         const remoteUsersSnap = await getDocs(collection(db, 'users'));
-
         const usersToSync = localUsers.filter(u => {
             const remoteUser = remoteUsersSnap.docs.find(d => d.id === u.id)?.data() as User | undefined;
-            if (!remoteUser) return true; // New user
+            if (!remoteUser) return true;
             return remoteUser.name !== u.name ||
+                remoteUser.password !== u.password ||
                 remoteUser.designation !== u.designation ||
                 remoteUser.phone !== u.phone ||
                 remoteUser.department !== u.department;
         });
-
         if (usersToSync.length > 0) {
             console.log(`📡 [Database] Syncing ${usersToSync.length} profile updates to Firestore...`);
             const batch = writeBatch(db);
@@ -157,10 +144,7 @@ export async function seedDatabase(): Promise<void> {
     const firestoreSeed = async () => {
         const db = firestoreDb!;
         const usersSnap = await getDocs(collection(db, 'users'));
-
-        // Always try to sync local data first if we have a connection
         await syncLocalToFirestore();
-
         if (!usersSnap.empty) return;
 
         console.log('📡 [Database] Firestore is empty, seeding initial data...');
@@ -169,16 +153,21 @@ export async function seedDatabase(): Promise<void> {
         seedTasks.forEach(t => batch.set(doc(db, 'tasks', t.id), t as any));
         seedExpenses.forEach(e => batch.set(doc(db, 'expenses', e.id), e as any));
         seedActivities.forEach(a => batch.set(doc(db, 'activities', a.id), a as any));
+        seedConversations.forEach(c => batch.set(doc(db, 'conversations', c.id), c as any));
+        seedMessages.forEach(m => batch.set(doc(db, 'messages', m.id), m as any));
         await batch.commit();
         console.log('✅ Firestore seeded');
     };
 
     const lsSeed = () => {
-        if (lsGet(LS_KEYS.users).length === 0) {
+        const currentUsers = lsGet<User>(LS_KEYS.users);
+        if (currentUsers.length === 0) {
             lsSet(LS_KEYS.users, seedUsers);
             lsSet(LS_KEYS.tasks, seedTasks);
             lsSet(LS_KEYS.expenses, seedExpenses);
             lsSet(LS_KEYS.activities, seedActivities);
+            lsSet(LS_KEYS.conversations, seedConversations);
+            lsSet(LS_KEYS.messages, seedMessages);
             console.log('✅ localStorage seeded');
         }
     };
@@ -243,6 +232,19 @@ export async function updateUser(id: string, data: Partial<User>): Promise<void>
             }
         },
         'Update User'
+    );
+}
+
+export async function deleteUser(id: string): Promise<void> {
+    await withFallback(
+        async () => {
+            await deleteDoc(doc(firestoreDb!, 'users', id));
+        },
+        () => {
+            const users = lsGet<User>(LS_KEYS.users);
+            lsSet(LS_KEYS.users, users.filter(u => u.id !== id));
+        },
+        'Delete User'
     );
 }
 
@@ -451,22 +453,202 @@ export async function updateExpenseStatus(id: string, status: 'approved' | 'reje
     );
 }
 
-// ==================== ACTIVITY LOG ====================
+// ==================== CHAT & MESSAGING ====================
+
+export async function getConversations(userId: string): Promise<Conversation[]> {
+    return withFallback(
+        async () => {
+            const q = query(collection(firestoreDb!, 'conversations'), where('participants', 'array-contains', userId));
+            const snap = await getDocs(q);
+            return snap.docs.map(d => d.data() as Conversation);
+        },
+        () => lsGet<Conversation>(LS_KEYS.conversations).filter(c => c.participants.includes(userId)),
+        `Get Conversations for User: ${userId}`
+    );
+}
+
+export async function createConversation(participants: string[]): Promise<Conversation> {
+    const id = 'conv-' + generateId();
+    const conversation: Conversation = {
+        id,
+        participants,
+        updatedAt: new Date().toISOString()
+    };
+
+    await withFallback(
+        async () => {
+            await setDoc(doc(firestoreDb!, 'conversations', id), conversation as any);
+        },
+        () => {
+            const list = lsGet<Conversation>(LS_KEYS.conversations);
+            list.push(conversation);
+            lsSet(LS_KEYS.conversations, list);
+        },
+        'Create Conversation'
+    );
+
+    const list = lsGet<Conversation>(LS_KEYS.conversations);
+    if (!list.find(c => c.id === id)) {
+        list.push(conversation);
+        lsSet(LS_KEYS.conversations, list);
+    }
+
+    return conversation;
+}
+
+export async function sendMessage(data: Omit<ChatMessage, 'id' | 'createdAt' | 'isRead'>): Promise<ChatMessage> {
+    const id = 'msg-' + generateId();
+    const message: ChatMessage = {
+        ...data,
+        id,
+        createdAt: new Date().toISOString(),
+        isRead: false
+    };
+
+    await withFallback(
+        async () => {
+            const db = firestoreDb!;
+            const batch = writeBatch(db);
+            batch.set(doc(db, 'messages', id), message as any);
+            batch.update(doc(db, 'conversations', data.conversationId), {
+                lastMessage: message,
+                updatedAt: message.createdAt
+            } as any);
+            await batch.commit();
+        },
+        () => {
+            const messages = lsGet<ChatMessage>(LS_KEYS.messages);
+            messages.push(message);
+            lsSet(LS_KEYS.messages, messages);
+
+            const convs = lsGet<Conversation>(LS_KEYS.conversations);
+            const idx = convs.findIndex(c => c.id === data.conversationId);
+            if (idx >= 0) {
+                convs[idx].lastMessage = message;
+                convs[idx].updatedAt = message.createdAt;
+                lsSet(LS_KEYS.conversations, convs);
+            }
+        },
+        'Send Message'
+    );
+
+    const messages = lsGet<ChatMessage>(LS_KEYS.messages);
+    if (!messages.find(m => m.id === id)) {
+        messages.push(message);
+        lsSet(LS_KEYS.messages, messages);
+
+        const convs = lsGet<Conversation>(LS_KEYS.conversations);
+        const idx = convs.findIndex(c => c.id === data.conversationId);
+        if (idx >= 0) {
+            convs[idx].lastMessage = message;
+            convs[idx].updatedAt = message.createdAt;
+            lsSet(LS_KEYS.conversations, convs);
+        }
+    }
+
+    return message;
+}
+
+export async function deleteMessage(messageId: string): Promise<void> {
+    await withFallback(
+        async () => {
+            await deleteDoc(doc(firestoreDb!, 'messages', messageId));
+        },
+        () => {
+            const messages = lsGet<ChatMessage>(LS_KEYS.messages);
+            lsSet(LS_KEYS.messages, messages.filter(m => m.id !== messageId));
+        },
+        'Delete Message'
+    );
+
+    const messages = lsGet<ChatMessage>(LS_KEYS.messages);
+    lsSet(LS_KEYS.messages, messages.filter(m => m.id !== messageId));
+}
+
+// ==================== CALLS & SIGNALING ====================
+
+export async function createCallSession(callerId: string, receiverId: string, type: 'voice' | 'video', offer: any): Promise<CallSession> {
+    const id = 'call-' + generateId();
+    const session: CallSession = {
+        id,
+        callerId,
+        receiverId,
+        type,
+        status: 'offering',
+        offer,
+        startedAt: new Date().toISOString(),
+        iceCandidates: []
+    };
+
+    await withFallback(
+        async () => {
+            await setDoc(doc(firestoreDb!, 'calls', id), session as any);
+        },
+        () => {
+            const calls = lsGet<CallSession>(LS_KEYS.calls);
+            calls.push(session);
+            lsSet(LS_KEYS.calls, calls);
+        },
+        'Create Call Session'
+    );
+    return session;
+}
+
+export async function updateCallSession(id: string, data: Partial<CallSession>): Promise<void> {
+    await withFallback(
+        async () => {
+            await updateDoc(doc(firestoreDb!, 'calls', id), data as any);
+        },
+        () => {
+            const calls = lsGet<CallSession>(LS_KEYS.calls);
+            const idx = calls.findIndex(c => c.id === id);
+            if (idx >= 0) {
+                calls[idx] = { ...calls[idx], ...data };
+                lsSet(LS_KEYS.calls, calls);
+            }
+        },
+        'Update Call Session'
+    );
+}
+
+export async function addIceCandidate(callId: string, candidate: any): Promise<void> {
+    await withFallback(
+        async () => {
+            const callDoc = doc(firestoreDb!, 'calls', callId);
+            const snap = await getDoc(callDoc);
+            if (snap.exists()) {
+                const data = snap.data() as CallSession;
+                const candidates = data.iceCandidates || [];
+                await updateDoc(callDoc, { iceCandidates: [...candidates, candidate] } as any);
+            }
+        },
+        () => {
+            const calls = lsGet<CallSession>(LS_KEYS.calls);
+            const idx = calls.findIndex(c => c.id === callId);
+            if (idx >= 0) {
+                calls[idx].iceCandidates = [...(calls[idx].iceCandidates || []), candidate];
+                lsSet(LS_KEYS.calls, calls);
+            }
+        },
+        'Add ICE Candidate'
+    );
+}
+
+// ==================== ACTIVITIES ====================
 export async function getActivities(): Promise<ActivityLog[]> {
-    const data = await withFallback(
+    return withFallback(
         async () => {
             const snap = await getDocs(collection(firestoreDb!, 'activities'));
-            return snap.docs.map(d => d.data() as ActivityLog);
+            return snap.docs.map(d => ({ id: d.id, ...d.data() } as ActivityLog));
         },
         () => lsGet<ActivityLog>(LS_KEYS.activities),
         'Get Activities'
     );
-    return data.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 }
 
-export async function addActivity(data: Omit<ActivityLog, 'id'>): Promise<void> {
+export async function addActivity(data: Omit<ActivityLog, 'id'>): Promise<ActivityLog> {
     const id = 'act-' + generateId();
-    const activity: ActivityLog = { ...data, id };
+    const activity: ActivityLog = { ...data, id, isRead: false };
 
     await withFallback(
         async () => {
@@ -474,9 +656,26 @@ export async function addActivity(data: Omit<ActivityLog, 'id'>): Promise<void> 
         },
         () => {
             const activities = lsGet<ActivityLog>(LS_KEYS.activities);
-            activities.push(activity);
+            activities.unshift(activity);
             lsSet(LS_KEYS.activities, activities);
         },
         'Add Activity'
+    );
+    return activity;
+}
+
+export async function markActivitiesAsRead(ids: string[]): Promise<void> {
+    await withFallback(
+        async () => {
+            const batch = writeBatch(firestoreDb!);
+            ids.forEach(id => batch.update(doc(firestoreDb!, 'activities', id), { isRead: true } as any));
+            await batch.commit();
+        },
+        () => {
+            const activities = lsGet<ActivityLog>(LS_KEYS.activities);
+            activities.forEach(a => { if (ids.includes(a.id)) a.isRead = true; });
+            lsSet(LS_KEYS.activities, activities);
+        },
+        'Mark Activities As Read'
     );
 }

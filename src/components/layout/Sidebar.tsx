@@ -1,7 +1,8 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, ListTodo, Receipt, Users, UserCircle, LogOut, X, Shield } from 'lucide-react';
+import { LayoutDashboard, ListTodo, Receipt, Users, UserCircle, LogOut, X, Shield, MessageSquare } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getLocalAvatar } from '../../utils/avatarUtils';
 
 interface SidebarProps {
     isOpen: boolean;
@@ -11,6 +12,22 @@ interface SidebarProps {
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     const { currentUser, logout, isAdmin, isSenior } = useAuth();
     const navigate = useNavigate();
+    const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
+
+    React.useEffect(() => {
+        if (currentUser) {
+            setAvatarUrl(getLocalAvatar(currentUser.id));
+        }
+
+        const handleAvatarUpdate = () => {
+            if (currentUser) {
+                setAvatarUrl(getLocalAvatar(currentUser.id));
+            }
+        };
+
+        window.addEventListener('avatarUpdate', handleAvatarUpdate);
+        return () => window.removeEventListener('avatarUpdate', handleAvatarUpdate);
+    }, [currentUser]);
 
     const handleLogout = () => {
         logout();
@@ -21,6 +38,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         { path: '/', icon: LayoutDashboard, label: 'Dashboard', show: true },
         { path: '/tasks', icon: ListTodo, label: 'Tasks', show: true },
         { path: '/expenses', icon: Receipt, label: 'Expenses', show: true },
+        { path: '/chat', icon: MessageSquare, label: 'Messages', show: true },
         { path: '/team', icon: Users, label: 'Team', show: isAdmin || isSenior },
         { path: '/profile', icon: UserCircle, label: 'Profile', show: true },
     ];
@@ -32,7 +50,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                     <div className="sidebar__logo-icon">
                         <Shield size={24} />
                     </div>
-                    <span className="sidebar__logo-text">TeamHub</span>
+                    <span className="sidebar__logo-text">VTS TeamHub</span>
                 </div>
                 <button className="sidebar__close" onClick={onClose}>
                     <X size={20} />
@@ -56,8 +74,12 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
             <div className="sidebar__footer">
                 <div className="sidebar__user">
-                    <div className="sidebar__user-avatar">
-                        {currentUser?.name?.charAt(0) || 'U'}
+                    <div className="sidebar__user-avatar" style={{ overflow: 'hidden' }}>
+                        {avatarUrl ? (
+                            <img src={avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                            currentUser?.name?.charAt(0) || 'U'
+                        )}
                     </div>
                     <div className="sidebar__user-info">
                         <span className="sidebar__user-name">{currentUser?.name}</span>

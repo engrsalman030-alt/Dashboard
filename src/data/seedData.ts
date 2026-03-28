@@ -1,11 +1,11 @@
-import type { User, Task, Expense, ActivityLog } from './types';
+import type { User, Task, Expense, ActivityLog, ChatMessage, Conversation } from './types';
 
 export const seedUsers: User[] = [
     {
         id: 'user-admin-001',
         email: 'admin@team.com',
         password: 'admin123',
-        name: 'Ahmed Khan',
+        name: 'Izhar-Ahmad yousufzai',
         role: 'admin',
         designation: 'Project Manager',
         phone: '+92 300 1234567',
@@ -18,7 +18,7 @@ export const seedUsers: User[] = [
         id: 'user-senior-001',
         email: 'senior@team.com',
         password: 'senior123',
-        name: 'Sara Ali',
+        name: 'Izhar-ul-Haq',
         role: 'senior',
         designation: 'Team Lead',
         phone: '+92 301 2345678',
@@ -30,8 +30,8 @@ export const seedUsers: User[] = [
     {
         id: 'user-member-001',
         email: 'member@team.com',
-        password: 'member123',
-        name: 'Usman Raza',
+        password: 'member456',
+        name: 'Salman Khan',
         role: 'member',
         designation: 'Developer',
         phone: '+92 302 3456789',
@@ -40,116 +40,35 @@ export const seedUsers: User[] = [
         joinDate: '2024-06-01',
         isActive: true,
     },
+    {
+        id: 'user-member-002',
+        email: 'member2@team.com',
+        password: 'member123',
+        name: 'Syed Nadeem Shah',
+        role: 'member',
+        designation: 'Backend Developer',
+        phone: '+92 303 4567890',
+        department: 'Engineering',
+        avatar: '',
+        joinDate: '2024-04-20',
+        isActive: true,
+    },
+    {
+        id: 'user-member-003',
+        email: 'member3@team.com',
+        password: 'member789',
+        name: 'Qasim Ahmad Mian',
+        role: 'member',
+        designation: 'UI/UX Designer',
+        phone: '+92 304 5678901',
+        department: 'Design',
+        avatar: '',
+        joinDate: '2024-07-15',
+        isActive: true,
+    },
 ];
 
-export const seedTasks: Task[] = [
-    {
-        id: 'task-001',
-        title: 'Design Landing Page',
-        description: 'Create a modern landing page design with hero section, features, and pricing.',
-        assignedTo: 'user-member-001',
-        assignedBy: 'user-admin-001',
-        priority: 'high',
-        status: 'in-progress',
-        dueDate: '2026-03-05',
-        createdAt: '2026-02-20T10:00:00Z',
-        updatedAt: '2026-02-24T14:30:00Z',
-        comments: [
-            { id: 'c1', taskId: 'task-001', userId: 'user-member-001', text: 'Started working on the hero section.', createdAt: '2026-02-21T09:00:00Z' },
-            { id: 'c2', taskId: 'task-001', userId: 'user-admin-001', text: 'Looking great so far! Focus on mobile responsive.', createdAt: '2026-02-22T11:00:00Z' },
-        ],
-        history: [
-            { id: 'h1', taskId: 'task-001', userId: 'user-admin-001', action: 'created', details: 'Task created and assigned to Usman Raza', timestamp: '2026-02-20T10:00:00Z' },
-            { id: 'h2', taskId: 'task-001', userId: 'user-member-001', action: 'status_changed', details: 'Status changed from Pending to In Progress', timestamp: '2026-02-21T08:30:00Z' },
-        ],
-    },
-    {
-        id: 'task-002',
-        title: 'Setup CI/CD Pipeline',
-        description: 'Configure GitHub Actions for automated testing and deployment to staging.',
-        assignedTo: 'user-member-001',
-        assignedBy: 'user-senior-001',
-        priority: 'urgent',
-        status: 'pending',
-        dueDate: '2026-03-01',
-        createdAt: '2026-02-22T08:00:00Z',
-        updatedAt: '2026-02-22T08:00:00Z',
-        comments: [],
-        history: [
-            { id: 'h3', taskId: 'task-002', userId: 'user-senior-001', action: 'created', details: 'Task created and assigned to Usman Raza', timestamp: '2026-02-22T08:00:00Z' },
-        ],
-    },
-    {
-        id: 'task-003',
-        title: 'Write API Documentation',
-        description: 'Document all REST API endpoints including request/response formats.',
-        assignedTo: 'user-senior-001',
-        assignedBy: 'user-admin-001',
-        priority: 'medium',
-        status: 'completed',
-        dueDate: '2026-02-25',
-        createdAt: '2026-02-15T12:00:00Z',
-        updatedAt: '2026-02-24T16:00:00Z',
-        comments: [
-            { id: 'c3', taskId: 'task-003', userId: 'user-senior-001', text: 'All endpoints documented. Ready for review.', createdAt: '2026-02-24T16:00:00Z' },
-        ],
-        history: [
-            { id: 'h4', taskId: 'task-003', userId: 'user-admin-001', action: 'created', details: 'Task created and assigned to Sara Ali', timestamp: '2026-02-15T12:00:00Z' },
-            { id: 'h5', taskId: 'task-003', userId: 'user-senior-001', action: 'status_changed', details: 'Status changed to Completed', timestamp: '2026-02-24T16:00:00Z' },
-        ],
-    },
-    {
-        id: 'task-004',
-        title: 'Optimize Database Queries',
-        description: 'Profile and optimize slow database queries in the reporting module.',
-        assignedTo: 'user-member-001',
-        assignedBy: 'user-admin-001',
-        priority: 'high',
-        status: 'pending',
-        dueDate: '2026-03-10',
-        createdAt: '2026-02-25T09:00:00Z',
-        updatedAt: '2026-02-25T09:00:00Z',
-        comments: [],
-        history: [
-            { id: 'h6', taskId: 'task-004', userId: 'user-admin-001', action: 'created', details: 'Task created and assigned to Usman Raza', timestamp: '2026-02-25T09:00:00Z' },
-        ],
-    },
-    {
-        id: 'task-005',
-        title: 'Code Review Sprint 3',
-        description: 'Review all pull requests from sprint 3 and provide feedback.',
-        assignedTo: 'user-senior-001',
-        assignedBy: 'user-admin-001',
-        priority: 'medium',
-        status: 'in-progress',
-        dueDate: '2026-02-28',
-        createdAt: '2026-02-23T10:00:00Z',
-        updatedAt: '2026-02-25T11:00:00Z',
-        comments: [
-            { id: 'c4', taskId: 'task-005', userId: 'user-senior-001', text: 'Reviewed 3 out of 7 PRs so far.', createdAt: '2026-02-25T11:00:00Z' },
-        ],
-        history: [
-            { id: 'h7', taskId: 'task-005', userId: 'user-admin-001', action: 'created', details: 'Task created and assigned to Sara Ali', timestamp: '2026-02-23T10:00:00Z' },
-            { id: 'h8', taskId: 'task-005', userId: 'user-senior-001', action: 'status_changed', details: 'Status changed to In Progress', timestamp: '2026-02-24T09:00:00Z' },
-        ],
-    },
-    {
-        id: 'task-006',
-        title: 'Security Audit Report',
-        description: 'Conduct a security audit of the authentication module and create a report.',
-        assignedTo: 'user-senior-001',
-        assignedBy: 'user-admin-001',
-        priority: 'urgent',
-        status: 'pending',
-        dueDate: '2026-03-03',
-        createdAt: '2026-02-26T08:00:00Z',
-        updatedAt: '2026-02-26T08:00:00Z',
-        comments: [],
-        history: [
-            { id: 'h9', taskId: 'task-006', userId: 'user-admin-001', action: 'created', details: 'Task created and assigned to Sara Ali', timestamp: '2026-02-26T08:00:00Z' },
-        ],
-    },
-];
+export const seedTasks: Task[] = [];
 
 export const seedExpenses: Expense[] = [
     {
@@ -223,12 +142,83 @@ export const seedExpenses: Expense[] = [
 ];
 
 export const seedActivities: ActivityLog[] = [
-    { id: 'act-001', userId: 'user-admin-001', action: 'Created Task', details: 'Assigned "Design Landing Page" to Usman Raza', timestamp: '2026-02-20T10:00:00Z', type: 'task' },
+    { id: 'act-001', userId: 'user-admin-001', action: 'Created Task', details: 'Assigned "Design Landing Page" to Salman Khan', timestamp: '2026-02-20T10:00:00Z', type: 'task' },
     { id: 'act-002', userId: 'user-member-001', action: 'Updated Status', details: '"Design Landing Page" moved to In Progress', timestamp: '2026-02-21T08:30:00Z', type: 'task' },
     { id: 'act-003', userId: 'user-member-001', action: 'Submitted Expense', details: 'Taxi to client meeting — Rs. 2,500', timestamp: '2026-02-20T18:00:00Z', type: 'expense' },
-    { id: 'act-004', userId: 'user-admin-001', action: 'Approved Expense', details: 'Approved Usman\'s taxi expense', timestamp: '2026-02-21T10:00:00Z', type: 'expense' },
+    { id: 'act-004', userId: 'user-admin-001', action: 'Approved Expense', details: 'Approved Salman\'s taxi expense', timestamp: '2026-02-21T10:00:00Z', type: 'expense' },
     { id: 'act-005', userId: 'user-senior-001', action: 'Completed Task', details: '"Write API Documentation" marked as completed', timestamp: '2026-02-24T16:00:00Z', type: 'task' },
-    { id: 'act-006', userId: 'user-admin-001', action: 'Created Task', details: 'Assigned "Security Audit Report" to Sara Ali', timestamp: '2026-02-26T08:00:00Z', type: 'task' },
+    { id: 'act-006', userId: 'user-admin-001', action: 'Created Task', details: 'Assigned "Security Audit Report" to Izhar-ul-Haq', timestamp: '2026-02-26T08:00:00Z', type: 'task' },
     { id: 'act-007', userId: 'user-senior-001', action: 'Submitted Expense', details: 'Mechanical keyboard — Rs. 8,000', timestamp: '2026-02-22T14:00:00Z', type: 'expense' },
     { id: 'act-008', userId: 'user-member-001', action: 'Added Comment', details: 'Commented on "Design Landing Page"', timestamp: '2026-02-21T09:00:00Z', type: 'task' },
 ];
+
+export const seedConversations: Conversation[] = [
+    {
+        id: 'conv-001',
+        participants: ['user-admin-001', 'user-member-001'],
+        updatedAt: '2026-03-05T10:00:00Z',
+        lastMessage: {
+            id: 'msg-seed-003',
+            conversationId: 'conv-001',
+            senderId: 'user-admin-001',
+            text: "I'll review it by end of the day. Thanks!",
+            createdAt: '2026-03-05T10:00:00Z',
+            isRead: true,
+            type: 'text'
+        }
+    },
+    {
+        id: 'conv-002',
+        participants: ['user-senior-001', 'user-member-001'],
+        updatedAt: '2026-03-04T15:30:00Z',
+        lastMessage: {
+            id: 'msg-seed-004',
+            conversationId: 'conv-002',
+            senderId: 'user-member-001',
+            text: 'Just pushed the latest UI changes.',
+            createdAt: '2026-03-04T15:30:00Z',
+            isRead: true,
+            type: 'text'
+        }
+    }
+];
+
+export const seedMessages: ChatMessage[] = [
+    {
+        id: 'msg-seed-001',
+        conversationId: 'conv-001',
+        senderId: 'user-member-001',
+        text: "Hi Izhar, I've completed the initial dashboard layout.",
+        createdAt: '2026-03-05T09:45:00Z',
+        isRead: true,
+        type: 'text'
+    },
+    {
+        id: 'msg-seed-002',
+        conversationId: 'conv-001',
+        senderId: 'user-admin-001',
+        text: 'Great work Salman! Can you please share the design file link?',
+        createdAt: '2026-03-05T09:50:00Z',
+        isRead: true,
+        type: 'text'
+    },
+    {
+        id: 'msg-seed-003',
+        conversationId: 'conv-001',
+        senderId: 'user-admin-001',
+        text: "I'll review it by end of the day. Thanks!",
+        createdAt: '2026-03-05T10:00:00Z',
+        isRead: true,
+        type: 'text'
+    },
+    {
+        id: 'msg-seed-004',
+        conversationId: 'conv-002',
+        senderId: 'user-member-001',
+        text: 'Just pushed the latest UI changes.',
+        createdAt: '2026-03-04T15:30:00Z',
+        isRead: true,
+        type: 'text'
+    }
+];
+

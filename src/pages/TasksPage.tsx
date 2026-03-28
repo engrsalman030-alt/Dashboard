@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Plus, Search, Filter, Trash2, Edit, MessageSquare, Clock, ChevronDown, ChevronUp, X, ListTodo } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { getLocalAvatar } from '../utils/avatarUtils';
+import Pagination from '../components/common/Pagination';
 import type { Task, TaskStatus, Priority } from '../data/types';
 
 export default function TasksPage() {
@@ -15,6 +17,8 @@ export default function TasksPage() {
     const [editingTask, setEditingTask] = useState<Task | null>(null);
     const [expandedTask, setExpandedTask] = useState<string | null>(null);
     const [commentText, setCommentText] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 5;
 
     // Form state
     const [formTitle, setFormTitle] = useState('');
@@ -28,13 +32,26 @@ export default function TasksPage() {
     // Filter tasks based on role
     const roleFiltered = isAdminOrSenior ? tasks : tasks.filter(t => t.assignedTo === currentUser?.id);
 
-    const filteredTasks = roleFiltered.filter(t => {
-        const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) ||
-            t.description.toLowerCase().includes(search.toLowerCase());
-        const matchesStatus = filterStatus === 'all' || t.status === filterStatus;
-        const matchesPriority = filterPriority === 'all' || t.priority === filterPriority;
-        return matchesSearch && matchesStatus && matchesPriority;
-    });
+    const filteredTasks = roleFiltered
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .filter(t => {
+            const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) ||
+                t.description.toLowerCase().includes(search.toLowerCase());
+            const matchesStatus = filterStatus === 'all' || t.status === filterStatus;
+            const matchesPriority = filterPriority === 'all' || t.priority === filterPriority;
+            return matchesSearch && matchesStatus && matchesPriority;
+        });
+
+    // Reset page when filters change
+    React.useEffect(() => {
+        setCurrentPage(1);
+    }, [search, filterStatus, filterPriority]);
+
+    // Pagination logic
+    const indexOfLastItem = currentPage * itemsPerPage;
+    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+    const currentTasks = filteredTasks.slice(indexOfFirstItem, indexOfLastItem);
+
 
     const openCreateModal = () => {
         setEditingTask(null);
@@ -97,6 +114,8 @@ export default function TasksPage() {
     };
 
     const getUserName = (userId: string) => users.find(u => u.id === userId)?.name || 'Unknown';
+    const formatDate = (date: string) => new Date(date).toLocaleDateString();
+    const formatDateTime = (date: string) => new Date(date).toLocaleString();
 
     const getPriorityClass = (priority: string) => `priority-badge priority-badge--${priority}`;
     const getStatusClass = (status: string) => `status-badge status-badge--${status}`;
@@ -149,7 +168,7 @@ export default function TasksPage() {
 
             {/* Task List */}
             <div className="task-list">
-                {filteredTasks.map(task => (
+                {currentTasks.map(task => (
                     <div key={task.id} className="task-card">
                         <div className="task-card__header" onClick={() => setExpandedTask(expandedTask === task.id ? null : task.id)}>
                             <div className="task-card__left">
@@ -164,7 +183,7 @@ export default function TasksPage() {
 
                         <div className="task-card__meta">
                             <span>Assigned to: <strong>{getUserName(task.assignedTo)}</strong></span>
-                            <span>Due: <strong>{new Date(task.dueDate).toLocaleDateString()}</strong></span>
+                            <span>Due: <strong>{formatDate(task.dueDate)}</strong></span>
                             <span>By: <strong>{getUserName(task.assignedBy)}</strong></span>
                         </div>
 
@@ -201,18 +220,27 @@ export default function TasksPage() {
                                 <div className="task-comments">
                                     <h4><MessageSquare size={16} /> Comments ({task.comments?.length || 0})</h4>
                                     <div className="task-comments__list">
-                                        {task.comments?.map(comment => (
-                                            <div key={comment.id} className="comment-item">
-                                                <div className="comment-item__avatar">{getUserName(comment.userId).charAt(0)}</div>
-                                                <div className="comment-item__content">
-                                                    <div className="comment-item__header">
-                                                        <strong>{getUserName(comment.userId)}</strong>
-                                                        <span>{new Date(comment.createdAt).toLocaleDateString()}</span>
+                                        {task.comments?.map(comment => {
+                                            const avatarUrl = getLocalAvatar(comment.userId);
+                                            return (
+                                                <div key={comment.id} className="comment-item">
+                                                    <div className="comment-item__avatar" style={{ overflow: 'hidden' }}>
+                                                        {avatarUrl ? (
+                                                            <img src={avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                        ) : (
+                                                            getUserName(comment.userId).charAt(0)
+                                                        )}
                                                     </div>
-                                                    <p>{comment.text}</p>
+                                                    <div className="comment-item__content">
+                                                        <div className="comment-item__header">
+                                                            <strong>{getUserName(comment.userId)}</strong>
+                                                            <span>{formatDate(comment.createdAt)}</span>
+                                                        </div>
+                                                        <p>{comment.text}</p>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                     <div className="task-comments__add">
                                         <input
@@ -235,7 +263,7 @@ export default function TasksPage() {
                                                 <div className="history-item__dot" />
                                                 <div className="history-item__content">
                                                     <span className="history-item__action">{entry.details}</span>
-                                                    <span className="history-item__time">{new Date(entry.timestamp).toLocaleString()}</span>
+                                                    <span className="history-item__time">{formatDateTime(entry.timestamp)}</span>
                                                 </div>
                                             </div>
                                         ))}
@@ -304,6 +332,15 @@ export default function TasksPage() {
                     </div>
                 </div>
             )}
+            <Pagination
+                totalItems={filteredTasks.length}
+                itemsPerPage={itemsPerPage}
+                currentPage={currentPage}
+                onPageChange={(page) => {
+                    setCurrentPage(page);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+            />
         </div>
     );
 }

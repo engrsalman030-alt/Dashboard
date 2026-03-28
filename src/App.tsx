@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { ChatProvider } from './context/ChatContext';
 import AppLayout from './components/layout/AppLayout';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
@@ -10,6 +11,7 @@ import TasksPage from './pages/TasksPage';
 import ExpensesPage from './pages/ExpensesPage';
 import TeamPage from './pages/TeamPage';
 import ProfilePage from './pages/ProfilePage';
+import ChatPage from './pages/ChatPage';
 
 function ProtectedRoute({ children, requireRole }: { children: React.ReactNode; requireRole?: string[] }) {
   const { currentUser, loading } = useAuth();
@@ -42,7 +44,7 @@ function AppRoutes() {
       <div className="app-loading">
         <div className="app-loading__content">
           <div className="spinner spinner--lg" />
-          <h2>TeamHub</h2>
+          <h2>VTS TeamHub</h2>
           <p>Loading your dashboard...</p>
         </div>
       </div>
@@ -55,13 +57,16 @@ function AppRoutes() {
       <Route element={
         <ProtectedRoute>
           <DataProvider>
-            <AppLayout />
+            <ChatProvider>
+              <AppLayout />
+            </ChatProvider>
           </DataProvider>
         </ProtectedRoute>
       }>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/tasks" element={<TasksPage />} />
         <Route path="/expenses" element={<ExpensesPage />} />
+        <Route path="/chat" element={<ChatPage />} />
         <Route path="/team" element={
           <ProtectedRoute requireRole={['admin', 'senior']}>
             <TeamPage />

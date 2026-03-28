@@ -1,5 +1,5 @@
-import React from 'react';
-import { ListTodo, CheckCircle2, Clock, Receipt, TrendingUp, Activity } from 'lucide-react';
+import { useState } from 'react';
+import { ListTodo, CheckCircle2, Clock, Receipt, TrendingUp, Activity, MessageSquareReply, Send, X } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -8,7 +8,10 @@ const COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'
 
 export default function DashboardPage() {
     const { currentUser, isAdmin, isSenior } = useAuth();
-    const { tasks, expenses, activities, users, dataLoading } = useData();
+    const { tasks, expenses, activities, users, dataLoading, addComment } = useData();
+    const [replyingToId, setReplyingToId] = useState<string | null>(null);
+    const [replyText, setReplyText] = useState('');
+    const [sendingReply, setSendingReply] = useState(false);
 
     if (dataLoading) {
         return <div className="page-loading"><div className="spinner" /> Loading dashboard...</div>;
@@ -25,7 +28,6 @@ export default function DashboardPage() {
     // Expenses
     const myExpenses = isAdmin || isSenior ? expenses : expenses.filter(e => e.userId === currentUser?.id);
     const totalExpenseAmount = myExpenses.reduce((sum, e) => sum + e.amount, 0);
-    const pendingExpenses = myExpenses.filter(e => e.status === 'pending').length;
 
     // Pie chart data
     const taskPieData = [
@@ -44,8 +46,9 @@ export default function DashboardPage() {
         amount,
     }));
 
-    // Recent activities
-    const recentActivities = activities.slice(0, 8);
+    // Recent activities split
+    const recentNonComments = activities.filter(a => a.action !== 'Added Comment').slice(0, 10);
+    const recentComments = activities.filter(a => a.action === 'Added Comment' && (isAdmin || isSenior || a.userId === currentUser?.id || a.targetUserId === currentUser?.id)).slice(0, 10);
 
     const getUserName = (userId: string) => users.find(u => u.id === userId)?.name || 'Unknown';
 
@@ -56,6 +59,22 @@ export default function DashboardPage() {
         if (days > 0) return `${days}d ago`;
         if (hours > 0) return `${hours}h ago`;
         return 'Just now';
+    };
+
+    const formatCurrency = (amount: number) => `Rs. ${amount.toLocaleString()}`;
+
+    const handleSendReply = async (resourceId: string) => {
+        if (!replyText.trim()) return;
+        setSendingReply(true);
+        try {
+            await addComment(resourceId, replyText);
+            setReplyText('');
+            setReplyingToId(null);
+        } catch (error) {
+            console.error('Failed to send reply:', error);
+        } finally {
+            setSendingReply(false);
+        }
     };
 
     return (
@@ -94,7 +113,7 @@ export default function DashboardPage() {
                     <div className="stat-card__icon"><Receipt size={24} /></div>
                     <div className="stat-card__info">
                         <span className="stat-card__label">Total Expenses</span>
-                        <span className="stat-card__value">Rs. {totalExpenseAmount.toLocaleString()}</span>
+                        <span className="stat-card__value">{formatCurrency(totalExpenseAmount)}</span>
                     </div>
                 </div>
             </div>
@@ -140,7 +159,7 @@ export default function DashboardPage() {
                                     <YAxis stroke="#94a3b8" fontSize={12} />
                                     <Tooltip
                                         contentStyle={{ background: '#1e1b4b', border: 'none', borderRadius: '8px', color: '#fff' }}
-                                        formatter={(value: number) => [`Rs. ${value.toLocaleString()}`, 'Amount']}
+                                        formatter={(value: number) => [formatCurrency(value), 'Amount']}
                                     />
                                     <Bar dataKey="amount" fill="#6366f1" radius={[6, 6, 0, 0]} />
                                 </BarChart>
@@ -152,24 +171,103 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            {/* Recent Activity */}
-            <div className="activity-card">
-                <h3 className="chart-card__title"><Activity size={18} /> Recent Activity</h3>
-                <div className="activity-list">
-                    {recentActivities.map(activity => (
-                        <div key={activity.id} className="activity-item">
-                            <div className={`activity-item__dot activity-item__dot--${activity.type}`} />
-                            <div className="activity-item__content">
-                                <span className="activity-item__user">{getUserName(activity.userId)}</span>
-                                <span className="activity-item__action">{activity.action}</span>
-                                <p className="activity-item__details">{activity.details}</p>
+            {/* Recent Activity Split */}
+            <div className="charts-grid">
+                <div className="activity-card">
+                    <h3 className="chart-card__title"><Activity size={18} /> Recent Activity</h3>
+                    <div className="activity-list">
+                        {recentNonComments.map(activity => (
+                            <div key={activity.id} className="activity-item-wrapper">
+                                <div className="activity-item">
+                                    <div className={`activity-item__dot activity-item__dot--${activity.type}`} />
+                                    <div className="activity-item__content">
+                                        <div className="activity-item__header">
+                                            <span className="activity-item__user">{getUserName(activity.userId)}</span>
+                                            <span className="activity-item__time">{formatTime(activity.timestamp)}</span>
+                                        </div>
+                                        <span className="activity-item__action">{activity.action}</span>
+                                        <p className="activity-item__details">{activity.details}</p>
+                                    </div>
+                                </div>
                             </div>
-                            <span className="activity-item__time">{formatTime(activity.timestamp)}</span>
-                        </div>
-                    ))}
-                    {recentActivities.length === 0 && (
-                        <div className="activity-empty">No recent activity</div>
-                    )}
+                        ))}
+                        {recentNonComments.length === 0 && (
+                            <div className="activity-empty">No recent activity</div>
+                        )}
+                    </div>
+                </div>
+
+                <div className="activity-card">
+                    <h3 className="chart-card__title"><MessageSquareReply size={18} /> Recent Comments</h3>
+                    <div className="activity-list">
+                        {recentComments.map(activity => (
+                            <div key={activity.id} className="activity-item-wrapper">
+                                <div className="activity-item">
+                                    <div className={`activity-item__dot activity-item__dot--${activity.type}`} style={{ background: 'var(--color-primary)' }} />
+                                    <div className="activity-item__content">
+                                        <div className="activity-item__header">
+                                            <span className="activity-item__user">{getUserName(activity.userId)}</span>
+                                            <span className="activity-item__time">{formatTime(activity.timestamp)}</span>
+                                        </div>
+                                        <span className="activity-item__action">{activity.action}</span>
+                                        <p className="activity-item__details">{activity.details}</p>
+                                    </div>
+                                    {activity.resourceId && (
+                                        <button
+                                            className={`activity-item__reply-btn ${replyingToId === activity.id ? 'active' : ''}`}
+                                            onClick={() => {
+                                                if (replyingToId === activity.id) {
+                                                    setReplyingToId(null);
+                                                    setReplyText('');
+                                                } else {
+                                                    setReplyingToId(activity.id);
+                                                    setReplyText('');
+                                                }
+                                            }}
+                                            title="Reply to comment"
+                                        >
+                                            <MessageSquareReply size={16} />
+                                        </button>
+                                    )}
+                                </div>
+
+                                {replyingToId === activity.id && (
+                                    <div className="activity-reply-box anim-fade-in" style={{ padding: '0.5rem 0' }}>
+                                        <textarea
+                                            className="activity-reply-input"
+                                            placeholder="Write a reply..."
+                                            value={replyText}
+                                            onChange={(e) => setReplyText(e.target.value)}
+                                            autoFocus
+                                            style={{
+                                                width: '100%', padding: '0.65rem', background: 'var(--color-bg-input)', border: '1px solid var(--color-border)',
+                                                borderRadius: 'var(--radius-md)', color: 'var(--color-text)', fontSize: '0.85rem', marginBottom: '0.5rem', outline: 'none'
+                                            }}
+                                        />
+                                        <div className="activity-reply-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                                            <button
+                                                className="btn-icon btn-icon--sm"
+                                                onClick={() => setReplyingToId(null)}
+                                                disabled={sendingReply}
+                                            >
+                                                <X size={14} />
+                                            </button>
+                                            <button
+                                                className="btn btn--primary btn--sm"
+                                                onClick={() => handleSendReply(activity.resourceId!)}
+                                                disabled={sendingReply || !replyText.trim()}
+                                            >
+                                                <Send size={14} /> {sendingReply ? 'Sending...' : 'Reply'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                        {recentComments.length === 0 && (
+                            <div className="activity-empty">No recent comments</div>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>

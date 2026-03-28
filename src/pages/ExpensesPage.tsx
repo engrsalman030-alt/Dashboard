@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { Plus, Search, Filter, CheckCircle, XCircle, Clock, X, Receipt } from 'lucide-react';
+import { Plus, Search, Filter, CheckCircle, XCircle, X, Receipt } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import Pagination from '../components/common/Pagination';
+import ExpenseCharts from '../components/expenses/ExpenseCharts';
 import type { ExpenseCategory } from '../data/types';
 
 export default function ExpensesPage() {
@@ -12,6 +14,8 @@ export default function ExpensesPage() {
     const [filterStatus, setFilterStatus] = useState('all');
     const [filterCategory, setFilterCategory] = useState('all');
     const [showModal, setShowModal] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 5;
 
     // Form state
     const [formAmount, setFormAmount] = useState('');
@@ -29,7 +33,20 @@ export default function ExpensesPage() {
         return matchesSearch && matchesStatus && matchesCategory;
     }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
+    // Reset page when filters change
+    React.useEffect(() => {
+        setCurrentPage(1);
+    }, [search, filterStatus, filterCategory]);
+
+    // Pagination logic
+    const indexOfLastItem = currentPage * itemsPerPage;
+    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+    const currentExpenses = filteredExpenses.slice(indexOfFirstItem, indexOfLastItem);
+
+
     const getUserName = (userId: string) => users.find(u => u.id === userId)?.name || 'Unknown';
+    const formatCurrency = (amount: number) => `Rs. ${amount.toLocaleString()}`;
+    const formatDate = (date: string) => new Date(date).toLocaleDateString();
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -80,17 +97,20 @@ export default function ExpensesPage() {
             <div className="expense-summary">
                 <div className="expense-summary__card">
                     <span className="expense-summary__label">Total</span>
-                    <span className="expense-summary__value">Rs. {totalAmount.toLocaleString()}</span>
+                    <span className="expense-summary__value">{formatCurrency(totalAmount)}</span>
                 </div>
                 <div className="expense-summary__card expense-summary__card--green">
                     <span className="expense-summary__label">Approved</span>
-                    <span className="expense-summary__value">Rs. {approvedAmount.toLocaleString()}</span>
+                    <span className="expense-summary__value">{formatCurrency(approvedAmount)}</span>
                 </div>
                 <div className="expense-summary__card expense-summary__card--amber">
                     <span className="expense-summary__label">Pending</span>
-                    <span className="expense-summary__value">Rs. {pendingAmount.toLocaleString()}</span>
+                    <span className="expense-summary__value">{formatCurrency(pendingAmount)}</span>
                 </div>
             </div>
+
+            {/* Charts Section */}
+            <ExpenseCharts expenses={roleFiltered} />
 
             {/* Filters */}
             <div className="filters-bar">
@@ -124,7 +144,7 @@ export default function ExpensesPage() {
 
             {/* Expense List */}
             <div className="expense-list">
-                {filteredExpenses.map(expense => (
+                {currentExpenses.map(expense => (
                     <div key={expense.id} className="expense-card">
                         <div className="expense-card__left">
                             <div className={`expense-card__category expense-card__category--${expense.category}`}>
@@ -137,12 +157,12 @@ export default function ExpensesPage() {
                                     <span>•</span>
                                     <span>{expense.category}</span>
                                     <span>•</span>
-                                    <span>{new Date(expense.date).toLocaleDateString()}</span>
+                                    <span>{formatDate(expense.date)}</span>
                                 </div>
                             </div>
                         </div>
                         <div className="expense-card__right">
-                            <span className="expense-card__amount">Rs. {expense.amount.toLocaleString()}</span>
+                            <span className="expense-card__amount">{formatCurrency(expense.amount)}</span>
                             <span className={`status-badge status-badge--${expense.status}`}>{expense.status}</span>
                             {canReviewExpenses && expense.status === 'pending' && expense.userId !== currentUser?.id && (
                                 <div className="expense-card__actions">
@@ -215,6 +235,15 @@ export default function ExpensesPage() {
                     </div>
                 </div>
             )}
+            <Pagination
+                totalItems={filteredExpenses.length}
+                itemsPerPage={itemsPerPage}
+                currentPage={currentPage}
+                onPageChange={(page) => {
+                    setCurrentPage(page);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+            />
         </div>
     );
 }

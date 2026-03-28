@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Save, User, Mail, Phone, Shield, Briefcase, Calendar } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { updateUser } from '../data/db';
+import { saveLocalAvatar, getLocalAvatar } from '../utils/avatarUtils';
 
 export default function ProfilePage() {
     const { currentUser, setCurrentUser } = useAuth();
@@ -12,6 +13,7 @@ export default function ProfilePage() {
     const [designation, setDesignation] = useState('');
     const [phone, setPhone] = useState('');
     const [department, setDepartment] = useState('');
+    const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
 
@@ -21,6 +23,7 @@ export default function ProfilePage() {
             setDesignation(currentUser.designation);
             setPhone(currentUser.phone);
             setDepartment(currentUser.department);
+            setAvatarUrl(getLocalAvatar(currentUser.id));
         }
     }, [currentUser]);
 
@@ -42,11 +45,29 @@ export default function ProfilePage() {
         setSaving(false);
     };
 
+    const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !currentUser) return;
+
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const dataUrl = reader.result as string;
+            setAvatarUrl(dataUrl);
+            saveLocalAvatar(currentUser.id, dataUrl);
+            // Dispatch a custom event so other components (Header, Sidebar) can update
+            window.dispatchEvent(new Event('avatarUpdate'));
+        };
+        reader.readAsDataURL(file);
+    };
+
     // User stats
     const myTasks = tasks.filter(t => t.assignedTo === currentUser?.id);
     const myExpenses = expenses.filter(e => e.userId === currentUser?.id);
     const completedTasks = myTasks.filter(t => t.status === 'completed').length;
-    const totalExpenseAmount = myExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const totalAmount = myExpenses.reduce((sum, e) => sum + e.amount, 0);
+
+    const formatCurrency = (amount: number) => `Rs. ${amount.toLocaleString()}`;
+    const formatDate = (date: string | undefined) => date ? new Date(date).toLocaleDateString() : 'N/A';
 
     return (
         <div className="profile-page">
@@ -61,9 +82,14 @@ export default function ProfilePage() {
                 {/* Profile Card */}
                 <div className="profile-card">
                     <div className="profile-card__avatar-section">
-                        <div className="profile-card__avatar">
-                            {currentUser?.name?.charAt(0) || 'U'}
-                        </div>
+                        <label className="profile-card__avatar" style={{ cursor: 'pointer', overflow: 'hidden' }} title="Click to change profile picture">
+                            {avatarUrl ? (
+                                <img src={avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                                currentUser?.name?.charAt(0) || 'U'
+                            )}
+                            <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarChange} />
+                        </label>
                         <h2 className="profile-card__name">{currentUser?.name}</h2>
                         <span className="profile-card__role-badge" data-role={currentUser?.role}>
                             {currentUser?.role}
@@ -84,7 +110,7 @@ export default function ProfilePage() {
                             <Briefcase size={16} /> {currentUser?.designation}
                         </div>
                         <div className="profile-card__info-row">
-                            <Calendar size={16} /> Joined {currentUser?.joinDate ? new Date(currentUser.joinDate).toLocaleDateString() : 'N/A'}
+                            <Calendar size={16} /> Joined {formatDate(currentUser?.joinDate)}
                         </div>
                     </div>
 
@@ -98,7 +124,7 @@ export default function ProfilePage() {
                             <span className="profile-card__stat-label">Done</span>
                         </div>
                         <div className="profile-card__stat">
-                            <span className="profile-card__stat-value">Rs. {totalExpenseAmount.toLocaleString()}</span>
+                            <span className="profile-card__stat-value">{formatCurrency(totalAmount)}</span>
                             <span className="profile-card__stat-label">Expenses</span>
                         </div>
                     </div>

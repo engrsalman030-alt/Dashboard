@@ -75,4 +75,43 @@ export interface ActivityLog {
   details: string;
   timestamp: string;
   type: 'task' | 'expense' | 'profile' | 'auth';
+  targetUserId?: string; // The user this activity is relevant to (e.g. assignee)
+  resourceId?: string;   // The ID of the related task or expense
+  resourceType?: 'task' | 'expense';
+  isRead?: boolean;
+}
+// ==================== CHAT & CALLS ====================
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  text: string;
+  createdAt: string;
+  isRead: boolean;
+  type: 'text' | 'image' | 'video' | 'audio' | 'file' | 'system' | 'call_log';
+  fileName?: string;
+  fileUrl?: string;   // base64 data URL or remote URL
+  fileType?: string;  // MIME type
+  fileSize?: number;  // bytes
+}
+
+export interface Conversation {
+  id: string;
+  participants: string[]; // user ids
+  lastMessage?: ChatMessage;
+  updatedAt: string;
+}
+
+export interface CallSession {
+  id: string;
+  callerId: string;
+  receiverId: string;
+  type: 'voice' | 'video';
+  status: 'offering' | 'ringing' | 'connected' | 'ended';
+  offer?: any; // SDP offer
+  answer?: any; // SDP answer
+  iceCandidates?: any[];
+  startedAt: string;
+  endedAt?: string;
 }

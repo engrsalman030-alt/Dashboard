@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getUsers } from '../data/db';
+import type { User } from '../data/types';
 
 export default function LoginPage() {
     const [email, setEmail] = useState('');
@@ -9,8 +11,17 @@ export default function LoginPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [availableUsers, setAvailableUsers] = useState<User[]>([]);
     const { login } = useAuth();
     const navigate = useNavigate();
+
+    React.useEffect(() => {
+        const fetchUsers = async () => {
+            const users = await getUsers();
+            setAvailableUsers(users);
+        };
+        fetchUsers();
+    }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -92,16 +103,17 @@ export default function LoginPage() {
                     <span>Quick Login</span>
                 </div>
 
-                <div className="login-card__quick">
-                    <button className="btn btn--outline btn--sm" onClick={() => quickLogin('admin@team.com', 'admin123')}>
-                        <span className="role-dot role-dot--admin" /> Admin
-                    </button>
-                    <button className="btn btn--outline btn--sm" onClick={() => quickLogin('senior@team.com', 'senior123')}>
-                        <span className="role-dot role-dot--senior" /> Senior
-                    </button>
-                    <button className="btn btn--outline btn--sm" onClick={() => quickLogin('member@team.com', 'member123')}>
-                        <span className="role-dot role-dot--member" /> Member
-                    </button>
+                <div className="login-card__quick login-card__quick--grid">
+                    {availableUsers.map(user => (
+                        <button
+                            key={user.id}
+                            className="btn btn--outline btn--sm"
+                            onClick={() => quickLogin(user.email, user.password)}
+                            title={`${user.name} (${user.designation})`}
+                        >
+                            <span className={`role-dot role-dot--${user.role}`} /> {user.name}
+                        </button>
+                    ))}
                 </div>
             </div>
         </div>
